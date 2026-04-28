@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h2>Welcome, {{ user.full_name }}</h2>
+  <a class="btn btn-primary" href="/book">Book a desk</a>
+</div>
+<div class="row g-3 mb-3">
+  <div class="col-md-4"><div class="card card-body"><h6>Monthly onsite ({{ month_label }})</h6><div class="display-6">{{ onsite_percentage }}%</div></div></div>
+  <div class="col-md-4"><div class="card card-body"><h6>Upcoming</h6><div class="display-6">{{ upcoming|length }}</div></div></div>
+  <div class="col-md-4"><div class="card card-body"><h6>Past</h6><div class="display-6">{{ past|length }}</div></div></div>
+</div>
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card"><div class="card-body"><h5>Upcoming bookings</h5>
+      <table class="table table-sm"><tr><th>Date</th><th>Room</th><th></th></tr>
+      {% for b in upcoming %}
+      <tr><td>{{ b.booking_date }}</td><td>{{ b.room.name }}</td><td><form method="post" action="/booking/{{ b.id }}/cancel"><button class="btn btn-sm btn-outline-danger">Cancel</button></form></td></tr>
+      {% endfor %}
+      </table>
+    </div></div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card"><div class="card-body"><h5>Calendar overview ({{ month_label }})</h5>
+      <div class="calendar-grid">
+        {% for day in range(1, month_last + 1) %}
+          <div class="day {% if day in calendar_days %}booked{% endif %}">{{ day }}
+            {% if heatmap.get(day) %}<small>{{ heatmap.get(day) }}%</small>{% endif %}
+          </div>
+        {% endfor %}
+      </div>
+      <small>Heatmap value = total office occupancy % by day.</small>
+    </div></div>
+  </div>
+</div>
+{% endblock %}

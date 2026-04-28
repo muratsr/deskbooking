@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>Book a desk</h2>
+<form class="row g-3 mb-3" method="get" action="/book">
+  <div class="col-md-4"><input class="form-control" type="date" name="booking_date" value="{{ target }}"></div>
+  <div class="col-md-2"><button class="btn btn-outline-primary">Refresh</button></div>
+</form>
+<table class="table table-bordered">
+  <tr><th>Room</th><th>Description</th><th>Remaining seats</th><th>Action</th></tr>
+  {% for item in room_data %}
+  <tr>
+    <td>{{ item.room.name }}</td>
+    <td>{{ item.room.location or '' }} {{ item.room.description or '' }}</td>
+    <td>{{ item.remaining }} / {{ item.room.capacity }}</td>
+    <td>
+      <form method="post" action="/book" class="d-flex gap-2">
+        <input type="hidden" name="room_id" value="{{ item.room.id }}" />
+        <input type="hidden" name="booking_date" value="{{ target }}" />
+        <button class="btn btn-sm btn-primary" {% if item.remaining <= 0 %}disabled{% endif %}>Book</button>
+      </form>
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% endblock %}

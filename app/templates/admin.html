@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>Admin dashboard</h2>
+<div class="row g-3 mb-3">
+  <div class="col-md-3"><div class="card card-body"><h6>Total active capacity</h6><div class="display-6">{{ total_capacity }}</div></div></div>
+  <div class="col-md-3"><div class="card card-body"><h6>Booked on {{ target_date }}</h6><div class="display-6">{{ booked_today }}</div></div></div>
+  <div class="col-md-6">
+    <form class="row g-2" method="get" action="/admin">
+      <div class="col"><input class="form-control" type="date" name="target_date" value="{{ target_date }}"></div>
+      <div class="col"><input class="form-control" type="number" name="year" value="{{ year }}"></div>
+      <div class="col"><input class="form-control" type="number" name="month" value="{{ month }}"></div>
+      <div class="col"><button class="btn btn-primary">Apply filters</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="card mb-3"><div class="card-body"><h5>Room occupancy</h5>
+<table class="table table-sm"><tr><th>Room</th><th>Booked</th><th>Capacity</th><th>Free seats</th><th>%</th></tr>
+{% for o in occupancy %}<tr><td>{{ o.room_name }}</td><td>{{ o.booked }}</td><td>{{ o.capacity }}</td><td>{{ o.free }}</td><td>{{ o.pct }}%</td></tr>{% endfor %}
+</table></div></div>
+
+<div class="card mb-3"><div class="card-body"><div class="d-flex justify-content-between"><h5>Monthly presence table</h5><a class="btn btn-sm btn-outline-success" href="/admin/export/monthly.csv?year={{ year }}&month={{ month }}">Export CSV</a></div>
+<table class="table table-sm"><tr><th>User</th><th>Onsite %</th></tr>
+{% for row in monthly_table %}<tr><td>{{ row.user.full_name }}</td><td>{{ row.onsite_percentage }}%</td></tr>{% endfor %}</table>
+</div></div>
+
+<div class="card mb-3"><div class="card-body"><h5>Bookings</h5>
+<table class="table table-sm"><tr><th>Date</th><th>User</th><th>Room</th><th></th></tr>
+{% for b in bookings %}
+<tr><td>{{ b.booking_date }}</td><td>{{ b.user.full_name }}</td><td>{{ b.room.name }}</td><td><form method="post" action="/admin/booking/{{ b.id }}/cancel"><button class="btn btn-sm btn-outline-danger">Cancel</button></form></td></tr>
+{% endfor %}
+</table></div></div>
+
+<div class="card"><div class="card-body"><h5>Room management</h5>
+<form class="row g-2 mb-3" method="post" action="/admin/rooms">
+  <div class="col"><input class="form-control" name="name" placeholder="Room name" required></div>
+  <div class="col"><input class="form-control" name="capacity" type="number" min="1" placeholder="Capacity" required></div>
+  <div class="col"><input class="form-control" name="location" placeholder="Location"></div>
+  <div class="col"><input class="form-control" name="description" placeholder="Description"></div>
+  <div class="col"><button class="btn btn-primary">Add room</button></div>
+</form>
+{% for r in rooms %}
+<form class="row g-2 mb-2" method="post" action="/admin/rooms/{{ r.id }}/update">
+  <div class="col"><input class="form-control" name="name" value="{{ r.name }}"></div>
+  <div class="col"><input class="form-control" name="capacity" type="number" min="1" value="{{ r.capacity }}"></div>
+  <div class="col"><input class="form-control" name="location" value="{{ r.location or '' }}"></div>
+  <div class="col"><input class="form-control" name="description" value="{{ r.description or '' }}"></div>
+  <div class="col form-check"><input class="form-check-input" type="checkbox" name="is_active" {% if r.is_active %}checked{% endif %}><label class="form-check-label">Active</label></div>
+  <div class="col d-flex gap-2"><button class="btn btn-sm btn-outline-primary">Save</button></form><form method="post" action="/admin/rooms/{{ r.id }}/delete"><button class="btn btn-sm btn-outline-danger">Delete</button></form></div>
+{% endfor %}
+</div></div>
+{% endblock %}
