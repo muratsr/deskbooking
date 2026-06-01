@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Map a Windows P: CIFS Drive on Linux</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f9fc;
+      --panel: #ffffff;
+      --text: #1f2937;
+      --muted: #5b677a;
+      --accent: #2563eb;
+      --code-bg: #101827;
+      --code-text: #e5eefb;
+      --border: #d8e0ec;
+      --warn: #92400e;
+      --warn-bg: #fff7ed;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #111827;
+        --panel: #1f2937;
+        --text: #f3f4f6;
+        --muted: #cbd5e1;
+        --accent: #93c5fd;
+        --border: #374151;
+        --warn: #fed7aa;
+        --warn-bg: #431407;
+      }
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.55;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    main {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 2rem 1rem 4rem;
+    }
+
+    section, header {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.4rem;
+      margin: 1rem 0;
+      box-shadow: 0 8px 24px rgb(15 23 42 / 8%);
+    }
+
+    h1, h2, h3 { line-height: 1.2; }
+    h1 { margin-top: 0; }
+    h2 { margin-top: 0.2rem; border-bottom: 1px solid var(--border); padding-bottom: 0.4rem; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+
+    pre {
+      overflow-x: auto;
+      background: var(--code-bg);
+      color: var(--code-text);
+      border-radius: 12px;
+      padding: 1rem;
+      border: 1px solid rgb(148 163 184 / 30%);
+    }
+
+    .note {
+      border-left: 4px solid var(--accent);
+      padding: 0.8rem 1rem;
+      background: color-mix(in srgb, var(--accent) 10%, transparent);
+      border-radius: 10px;
+    }
+
+    .warning {
+      border-left: 4px solid var(--warn);
+      padding: 0.8rem 1rem;
+      color: var(--warn);
+      background: var(--warn-bg);
+      border-radius: 10px;
+    }
+
+    .placeholder {
+      color: #fbbf24;
+      font-weight: 700;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1rem 0;
+    }
+
+    th, td {
+      border: 1px solid var(--border);
+      padding: 0.65rem;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Map a Windows <code>P:</code> CIFS/SMB Drive on Linux</h1>
+      <p>
+        Use this guide to discover what your Windows <code>P:</code> drive is mapped to,
+        mount the same CIFS/SMB share on Linux, and replace Windows-style <code>P:\...</code>
+        paths in source code or configuration files with the Linux mount path.
+      </p>
+      <p class="warning">
+        Replace every <span class="placeholder">UPPERCASE_PLACEHOLDER</span> value before running commands.
+        Never paste a real password into shared documentation, tickets, chat, or source control.
+      </p>
+    </header>
+
+    <section>
+      <h2>1. On Windows: find what <code>P:</code> is mapped to</h2>
+      <p>Open <strong>Command Prompt</strong> or <strong>PowerShell</strong> and run these commands.</p>
+
+      <h3>Command Prompt</h3>
+      <pre><code>net use P:
+net use</code></pre>
+
+      <h3>PowerShell</h3>
+      <pre><code>Get-SmbMapping | Format-Table -AutoSize
+Get-PSDrive -Name P
+(Get-Item P:\).Target</code></pre>
+
+      <p>Write down the UNC path. It usually looks like one of these:</p>
+      <pre><code>\\SERVER_NAME\SHARE_NAME
+\\SERVER_NAME\SHARE_NAME\OPTIONAL\SUBFOLDER</code></pre>
+
+      <table>
+        <thead>
+          <tr><th>Windows value</th><th>Example</th><th>Linux value to use later</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Server</td><td><code>FILESERVER01</code></td><td><code>//FILESERVER01/SHARE_NAME</code></td></tr>
+          <tr><td>Share</td><td><code>Projects</code></td><td><code>//FILESERVER01/Projects</code></td></tr>
+          <tr><td>Domain or workgroup</td><td><code>COMPANY</code></td><td><code>domain=COMPANY</code></td></tr>
+          <tr><td>Windows path</td><td><code>P:\Reports\file.xlsx</code></td><td><code>/mnt/pdrive/Reports/file.xlsx</code></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>2. On Linux: install CIFS support</h2>
+      <p>Run the command for your Linux distribution.</p>
+
+      <h3>Debian/Ubuntu</h3>
+      <pre><code>sudo apt update
+sudo apt install -y cifs-utils</code></pre>
+
+      <h3>RHEL/CentOS/Fedora</h3>
+      <pre><code>sudo dnf install -y cifs-utils</code></pre>
+
+      <h3>Arch Linux</h3>
+      <pre><code>sudo pacman -S --needed cifs-utils</code></pre>
+    </section>
+
+    <section>
+      <h2>3. On Linux: test a temporary mount</h2>
+      <p>This verifies the server, share, account, domain, SMB version, and permissions before making anything permanent.</p>
+      <pre><code>sudo mkdir -p /mnt/pdrive
+sudo mount -t cifs //SERVER_NAME/SHARE_NAME /mnt/pdrive \
+  -o username=WINDOWS_USERNAME,domain=WINDOWS_DOMAIN,vers=3.0,uid=$(id -u),gid=$(id -g),iocharset=utf8</code></pre>
+
+      <p>If you do not use a Windows domain, remove <code>domain=WINDOWS_DOMAIN,</code> from the options.</p>
+      <pre><code>sudo mount -t cifs //SERVER_NAME/SHARE_NAME /mnt/pdrive \
+  -o username=WINDOWS_USERNAME,vers=3.0,uid=$(id -u),gid=$(id -g),iocharset=utf8</code></pre>
+
+      <p>Confirm that the mount works:</p>
+      <pre><code>mount | grep /mnt/pdrive
+ls -la /mnt/pdrive
+df -h /mnt/pdrive</code></pre>
+
+      <p>Unmount the temporary mount when testing is done:</p>
+      <pre><code>sudo umount /mnt/pdrive</code></pre>
+    </section>
+
+    <section>
+      <h2>4. On Linux: create a safer credentials file</h2>
+      <p>A credentials file avoids putting the password directly in shell history or <code>/etc/fstab</code>.</p>
+      <pre><code>sudo install -m 600 -o root -g root /dev/null /etc/samba/pdrive.credentials
+sudo nano /etc/samba/pdrive.credentials</code></pre>
+
+      <p>Paste this into the editor, replacing the placeholders:</p>
+      <pre><code>username=WINDOWS_USERNAME
+password=WINDOWS_PASSWORD
+domain=WINDOWS_DOMAIN</code></pre>
+
+      <p>If you do not use a domain, omit the <code>domain=...</code> line.</p>
+    </section>
+
+    <section>
+      <h2>5. On Linux: make the mount persistent</h2>
+      <p>Back up <code>/etc/fstab</code>, then add one line for the share.</p>
+      <pre><code>sudo cp /etc/fstab /etc/fstab.backup.$(date +%Y%m%d-%H%M%S)
+sudo mkdir -p /mnt/pdrive
+sudo nano /etc/fstab</code></pre>
+
+      <p>Add this line, replacing the server and share:</p>
+      <pre><code>//SERVER_NAME/SHARE_NAME /mnt/pdrive cifs credentials=/etc/samba/pdrive.credentials,vers=3.0,uid=1000,gid=1000,iocharset=utf8,nofail,x-systemd.automount 0 0</code></pre>
+
+      <p>Use your actual Linux numeric user and group IDs:</p>
+      <pre><code>id -u
+id -g</code></pre>
+
+      <p>Test the persistent mount:</p>
+      <pre><code>sudo systemctl daemon-reload
+sudo mount -a
+ls -la /mnt/pdrive</code></pre>
+    </section>
+
+    <section>
+      <h2>6. Troubleshooting</h2>
+      <ul>
+        <li>If authentication fails, verify username, password, domain, and whether the account requires MFA or is blocked from SMB.</li>
+        <li>If mounting fails with an SMB dialect error, try <code>vers=3.1.1</code>, <code>vers=3.0</code>, or, only for old servers, <code>vers=2.1</code>.</li>
+        <li>If paths are case-sensitive on Linux, confirm the exact file and directory names with <code>find /mnt/pdrive -maxdepth 2 -type d</code>.</li>
+        <li>If files are read-only, verify your Windows share permissions and NTFS permissions.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>7. Replace <code>P:</code> paths in code with the Linux mount path</h2>
+      <p>
+        Use the included Python script <code>replace_p_drive_paths.py</code> from the same directory as this guide.
+        Start with a dry run, review the output, then run with <code>--write</code> when ready.
+      </p>
+
+      <h3>Dry run</h3>
+      <pre><code>python3 replace_p_drive_paths.py /path/to/your/project --linux-root /mnt/pdrive</code></pre>
+
+      <h3>Write changes</h3>
+      <pre><code>python3 replace_p_drive_paths.py /path/to/your/project --linux-root /mnt/pdrive --write</code></pre>
+
+      <h3>Examples of replacements</h3>
+      <pre><code>P:\Reports\file.xlsx        -&gt; /mnt/pdrive/Reports/file.xlsx
+P:/Reports/file.xlsx         -&gt; /mnt/pdrive/Reports/file.xlsx
+"P:\\Reports\\file.xlsx"    -&gt; "/mnt/pdrive/Reports/file.xlsx"</code></pre>
+
+      <p class="note">
+        The script skips common generated and dependency folders such as <code>.git</code>, <code>node_modules</code>,
+        <code>vendor</code>, <code>dist</code>, and <code>build</code>. It also skips binary files.
+      </p>
+    </section>
+  </main>
+</body>
+</html>
